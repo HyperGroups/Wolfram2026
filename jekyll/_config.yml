@@ -1,0 +1,25 @@
+# Wolfram2026 - Jekyll 配置
+# 开发项目位于 jekyll/，构建输出到 site/
+
+name: Wolfram2026
+description: Wolfram / Mathematica 札记与文章
+url: "https://hypergroups.github.io"
+baseurl: "/Wolfram2026"
+
+github: HyperGroups
+
+# 输出到根目录的 site/
+destination: ../site
+
+permalink: /:title
+
+markdown: kramdown
+highlighter: rouge
+kramdown:
+  input: GFM
+
+exclude:
+  - README.md
+  - Gemfile
+  - Gemfile.lock
+  - .gitignore

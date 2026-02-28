@@ -1,0 +1,13 @@
+# Jekyll build
+jekyll/_site/
+jekyll/.sass-cache/
+jekyll/.jekyll-cache/
+jekyll/.jekyll-metadata
+
+# 最终站点（build 输出到 site/，可选择性提交用于部署）
+/site/*
+!/site/.gitkeep
+
+# Ruby
+jekyll/Gemfile.lock
+*.gem

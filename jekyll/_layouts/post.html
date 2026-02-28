@@ -1,0 +1,20 @@
+---
+layout: default
+---
+<article class="post">
+  <header>
+    <h1>{{ page.title }}</h1>
+    <p class="meta">{{ page.date | date: "%Y-%m-%d" }}{% if page.categories %} · {{ page.categories | join: ", " }}{% endif %}</p>
+  </header>
+  <div class="post-content">
+    {{ content }}
+  </div>
+  <nav class="post-nav">
+    {% if page.previous %}
+    <a href="{{ site.baseurl }}{{ page.previous.url }}">← {{ page.previous.title }}</a>
+    {% endif %}
+    {% if page.next %}
+    <span class="next"><a href="{{ site.baseurl }}{{ page.next.url }}">{{ page.next.title }} →</a></span>
+    {% endif %}
+  </nav>
+</article>
