@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Wolfram Language 中的符号式编程思想与实践 — Wolfram2026</title>
+  <link rel="stylesheet" href="/Wolfram2026/assets/style.css">
+</head>
+<body>
+  <nav class="nav">
+    <a href="/Wolfram2026/">Wolfram2026</a>
+  </nav>
+  <main class="container">
+    <article class="post">
+  <header>
+    <h1>Wolfram Language 中的符号式编程思想与实践</h1>
+    <p class="meta">2026-02-28 · Wolfram Language, 编程思想</p>
+  </header>
+  <div class="post-content">
+    
+<h2 id="引言">引言</h2>
+
+<p>Wolfram Language（以下简称 WL）与大多数主流编程语言的最大区别，不在于语法花哨，而在于其<strong>符号式编程</strong>（symbolic programming）的底层哲学。在 Python、C、Java 等语言中，表达式一旦求值就「坍缩」成具体结果；而在 WL 中，表达式本身是持久存在的数据结构，可以被操纵、重写和推理。理解这一思想，是深入 WL 的关键。</p>
+
+<p>本文将围绕「万物皆表达式」「规则与替换」「模式匹配」三大支柱，结合实例说明符号式编程在 WL 中的体现，并与命令式、函数式范式作简要对比，最后给出若干实践示例，供读者举一反三。</p>
+
+<hr />
+
+<h2 id="万物皆表达式">万物皆表达式</h2>
+
+<p>WL 中最根本的观念是：<strong>一切皆表达式</strong>（Everything is an Expression）。不论是数字 <code class="language-plaintext highlighter-rouge">42</code>、列表 <code class="language-plaintext highlighter-rouge">{1, 2, 3}</code>、函数调用 <code class="language-plaintext highlighter-rouge">Sin[x]</code>，还是控制结构如 <code class="language-plaintext highlighter-rouge">If</code>、<code class="language-plaintext highlighter-rouge">Module</code>，在内部都以统一的形式存在：<code class="language-plaintext highlighter-rouge">head[arg1, arg2, ...]</code>。</p>
+
+<h3 id="表达式的内部结构">表达式的内部结构</h3>
+
+<p>用 <code class="language-plaintext highlighter-rouge">FullForm</code> 可以窥见表达式的真实面目：</p>
+
+<div class="language-mathematica highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nb">FullForm</span><span class="p">[</span><span class="m">2</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="m">3</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="m">4</span><span class="p">]</span><span class="w">
+</span><span class="c">(* 输出: Plus[2, Times[3, 4]] *)</span><span class="w">
+</span></code></pre></div></div>
+
+<p>加法 <code class="language-plaintext highlighter-rouge">+</code> 对应 <code class="language-plaintext highlighter-rouge">Plus</code>，乘法 <code class="language-plaintext highlighter-rouge">*</code> 对应 <code class="language-plaintext highlighter-rouge">Times</code>，运算树以嵌套的函数调用形式呈现。再比如：</p>
+
+<div class="language-mathematica highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nb">FullForm</span><span class="p">[{</span><span class="nv">a</span><span class="o">,</span><span class="w"> </span><span class="nv">b</span><span class="o">,</span><span class="w"> </span><span class="nv">c</span><span class="p">}]</span><span class="w">
+</span><span class="c">(* 输出: List[a, b, c] *)</span><span class="w">
+
+</span><span class="nb">FullForm</span><span class="p">[</span><span class="nv">a</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="nv">b</span><span class="p">]</span><span class="w">
+</span><span class="c">(* 输出: Rule[a, b] *)</span><span class="w">
+
+</span><span class="nb">FullForm</span><span class="p">[</span><span class="nv">x</span><span class="o">^</span><span class="m">2</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="m">1</span><span class="p">]</span><span class="w">
+</span><span class="c">(* 输出: Plus[1, Power[x, 2]] *)</span><span class="w">
+</span></code></pre></div></div>
+
+<p>可见，列表、规则、多项式在内部都是「头 + 参数」的结构。<code class="language-plaintext highlighter-rouge">Head</code> 提取表达式的头，<code class="language-plaintext highlighter-rouge">Part</code> 或 <code class="language-plaintext highlighter-rouge">[[ ]]</code> 可访问任意部分：</p>
+
+<div class="language-mathematica highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nb">Head</span><span class="p">[</span><span class="nb">Sin</span><span class="p">[</span><span class="nv">x</span><span class="p">]]</span><span class="w">
+</span><span class="c">(* Sin *)</span><span class="w">
+
+</span><span class="nb">Head</span><span class="p">[{</span><span class="m">1</span><span class="o">,</span><span class="w"> </span><span class="m">2</span><span class="o">,</span><span class="w"> </span><span class="m">3</span><span class="p">}]</span><span class="w">
+</span><span class="c">(* List *)</span><span class="w">
+
+</span><span class="p">(</span><span class="nb">Sin</span><span class="p">[</span><span class="nv">x</span><span class="p">]</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nb">Cos</span><span class="p">[</span><span class="nv">x</span><span class="p">])[[</span><span class="m">2</span><span class="p">]]</span><span class="w">
+</span><span class="c">(* Cos[x] *)</span><span class="w">
+</span></code></pre></div></div>
+
+<p>由于表达式是树形结构，我们可以像操作数据一样操作代码本身，实现元编程（metaprogramming）。例如，用 <code class="language-plaintext highlighter-rouge">Hold</code> 阻止求值，用 <code class="language-plaintext highlighter-rouge">ReleaseHold</code> 恢复，或用 <code class="language-plaintext highlighter-rouge">ReplaceAll</code> 在未求值表达式中做替换。这种「把程序当作数据」的能力，是符号式编程的核心优势之一。</p>
+
+<hr />
+
+<h2 id="规则与替换">规则与替换</h2>
+
+<p>在 WL 中，计算本质上就是<strong>规则的应用</strong>。给定一条规则 <code class="language-plaintext highlighter-rouge">lhs -&gt; rhs</code>（或 <code class="language-plaintext highlighter-rouge">:&gt;</code> 延迟右侧求值），系统在表达式中寻找匹配 <code class="language-plaintext highlighter-rouge">lhs</code> 的部分，并用 <code class="language-plaintext highlighter-rouge">rhs</code> 替换。<code class="language-plaintext highlighter-rouge">ReplaceAll</code>（简写 <code class="language-plaintext highlighter-rouge">/.</code>）和 <code class="language-plaintext highlighter-rouge">ReplaceRepeated</code>（简写 <code class="language-plaintext highlighter-rouge">//.</code>）是两种最常用的替换操作符。</p>
+
+<h3 id="replaceall单次替换">ReplaceAll：单次替换</h3>
+
+<p><code class="language-plaintext highlighter-rouge">expr /. rule</code> 表示在 <code class="language-plaintext highlighter-rouge">expr</code> 中<strong>至多一次</strong>应用规则（默认对每个匹配只替换一次，且从外向里）：</p>
+
+<div class="language-mathematica highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nv">x</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="m">2</span><span class="o">*</span><span class="nv">x</span><span class="w"> </span><span class="o">/.</span><span class="w"> </span><span class="nv">x</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="m">3</span><span class="w">
+</span><span class="c">(* 输出: 9 *)</span><span class="w">
+
+</span><span class="nv">f</span><span class="p">[</span><span class="nv">a</span><span class="o">,</span><span class="w"> </span><span class="nv">f</span><span class="p">[</span><span class="nv">b</span><span class="o">,</span><span class="w"> </span><span class="nv">c</span><span class="p">]]</span><span class="w"> </span><span class="o">/.</span><span class="w"> </span><span class="nv">f</span><span class="p">[</span><span class="nv">x</span><span class="o">_,</span><span class="w"> </span><span class="nv">y</span><span class="o">_</span><span class="p">]</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="nv">x</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nv">y</span><span class="w">
+</span><span class="c">(* 输出: a + f[b, c] *)</span><span class="w">
+</span></code></pre></div></div>
+
+<p>第二例中，模式 <code class="language-plaintext highlighter-rouge">f[x_, y_]</code> 匹配了最外层的 <code class="language-plaintext highlighter-rouge">f[a, f[b, c]]</code>，得到 <code class="language-plaintext highlighter-rouge">a + f[b, c]</code>；内层 <code class="language-plaintext highlighter-rouge">f[b, c]</code> 未被替换，因为 <code class="language-plaintext highlighter-rouge">/.</code> 只做一层遍历。若要对所有层级反复替换，需用 <code class="language-plaintext highlighter-rouge">ReplaceRepeated</code>。</p>
+
+<h3 id="replacerepeated重复替换直到不动点">ReplaceRepeated：重复替换直到不动点</h3>
+
+<p><code class="language-plaintext highlighter-rouge">expr //. rule</code> 会反复应用规则，直到结果不再变化：</p>
+
+<div class="language-mathematica highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nv">f</span><span class="p">[</span><span class="nv">a</span><span class="o">,</span><span class="w"> </span><span class="nv">f</span><span class="p">[</span><span class="nv">b</span><span class="o">,</span><span class="w"> </span><span class="nv">c</span><span class="p">]]</span><span class="w"> </span><span class="o">//.</span><span class="w"> </span><span class="nv">f</span><span class="p">[</span><span class="nv">x</span><span class="o">_,</span><span class="w"> </span><span class="nv">y</span><span class="o">_</span><span class="p">]</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="nv">f</span><span class="p">[</span><span class="nv">x</span><span class="o">,</span><span class="w"> </span><span class="nv">y</span><span class="p">]</span><span class="w">
+</span><span class="c">(* 不变，因为 rhs 与 lhs 结构相同 *)</span><span class="w">
+
+</span><span class="nv">log</span><span class="p">[</span><span class="nv">a</span><span class="o">*</span><span class="nv">b</span><span class="o">*</span><span class="nv">c</span><span class="p">]</span><span class="w"> </span><span class="o">//.</span><span class="w"> </span><span class="nv">log</span><span class="p">[</span><span class="nv">x</span><span class="o">_*</span><span class="nv">y</span><span class="o">_</span><span class="p">]</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="nv">log</span><span class="p">[</span><span class="nv">x</span><span class="p">]</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nv">log</span><span class="p">[</span><span class="nv">y</span><span class="p">]</span><span class="w">
+</span><span class="c">(* 输出: log[a] + log[b] + log[c] *)</span><span class="w">
+</span></code></pre></div></div>
+
+<p>第二例模拟了对数乘法公式的展开。规则不断匹配 <code class="language-plaintext highlighter-rouge">log[x_*y_]</code>，直到无法再匹配为止。这种「重写直到不动点」的思维，在符号计算、代数化简中极为常见。</p>
+
+<h3 id="规则列表与多规则">规则列表与多规则</h3>
+
+<p>可以同时给出多条规则，WL 会依次尝试，找到第一条匹配的即替换：</p>
+
+<div class="language-mathematica highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nv">g</span><span class="p">[</span><span class="m">1</span><span class="p">]</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nv">g</span><span class="p">[</span><span class="m">2</span><span class="p">]</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nv">g</span><span class="p">[</span><span class="m">3</span><span class="p">]</span><span class="w"> </span><span class="o">/.</span><span class="w"> </span><span class="p">{</span><span class="nv">g</span><span class="p">[</span><span class="m">1</span><span class="p">]</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="nv">a</span><span class="o">,</span><span class="w"> </span><span class="nv">g</span><span class="p">[</span><span class="m">2</span><span class="p">]</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="nv">b</span><span class="o">,</span><span class="w"> </span><span class="nv">g</span><span class="p">[</span><span class="o">_</span><span class="p">]</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="m">0</span><span class="p">}</span><span class="w">
+</span><span class="c">(* 输出: a + b + 0 *)</span><span class="w">
+</span></code></pre></div></div>
+
+<p><code class="language-plaintext highlighter-rouge">g[3]</code> 匹配 <code class="language-plaintext highlighter-rouge">g[_]</code>，被替换为 <code class="language-plaintext highlighter-rouge">0</code>。规则顺序很重要：更具体的规则应放在更一般的前面。</p>
+
+<hr />
+
+<h2 id="模式匹配深入">模式匹配深入</h2>
+
+<p>模式（pattern）决定了规则何时「匹配」。WL 提供了丰富的模式构造方式，这里介绍最常用的几种。</p>
+
+<h3 id="空白模式_-与-x_">空白模式：<code class="language-plaintext highlighter-rouge">_</code> 与 <code class="language-plaintext highlighter-rouge">x_</code></h3>
+
+<ul>
+  <li><code class="language-plaintext highlighter-rouge">_</code>：匹配任意单一表达式。</li>
+  <li><code class="language-plaintext highlighter-rouge">x_</code>：匹配任意表达式，并将匹配结果赋给 <code class="language-plaintext highlighter-rouge">x</code>，供右侧使用。</li>
+  <li><code class="language-plaintext highlighter-rouge">_h</code>：匹配头部为 <code class="language-plaintext highlighter-rouge">h</code> 的任意表达式。</li>
+  <li><code class="language-plaintext highlighter-rouge">x_h</code>：匹配头部为 <code class="language-plaintext highlighter-rouge">h</code> 的表达式，结果赋给 <code class="language-plaintext highlighter-rouge">x</code>。</li>
+</ul>
+
+<p>示例：</p>
+
+<div class="language-mathematica highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="p">{</span><span class="m">1</span><span class="o">,</span><span class="w"> </span><span class="s">"a"</span><span class="o">,</span><span class="w"> </span><span class="nb">Pi</span><span class="p">}</span><span class="w"> </span><span class="o">/.</span><span class="w"> </span><span class="o">_</span><span class="nb">Integer</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="m">0</span><span class="w">
+</span><span class="c">(* 输出: {0, "a", Pi} *)</span><span class="w">
+
+</span><span class="nv">f</span><span class="p">[</span><span class="m">1</span><span class="o">,</span><span class="w"> </span><span class="m">2</span><span class="p">]</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nv">f</span><span class="p">[</span><span class="m">3</span><span class="o">,</span><span class="w"> </span><span class="m">4</span><span class="p">]</span><span class="w"> </span><span class="o">/.</span><span class="w"> </span><span class="nv">f</span><span class="p">[</span><span class="nv">x</span><span class="o">_,</span><span class="w"> </span><span class="nv">y</span><span class="o">_</span><span class="p">]</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="nv">x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nv">y</span><span class="w">
+</span><span class="c">(* 输出: 2 + 12 *)</span><span class="w">
+</span></code></pre></div></div>
+
+<h3 id="序列模式__-与-___">序列模式：<code class="language-plaintext highlighter-rouge">__</code> 与 <code class="language-plaintext highlighter-rouge">___</code></h3>
+
+<ul>
+  <li><code class="language-plaintext highlighter-rouge">__</code>：匹配一个或多个表达式的序列。</li>
+  <li><code class="language-plaintext highlighter-rouge">___</code>：匹配零个或多个表达式的序列。</li>
+</ul>
+
+<div class="language-mathematica highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nv">g</span><span class="p">[</span><span class="nv">a</span><span class="o">,</span><span class="w"> </span><span class="nv">b</span><span class="o">,</span><span class="w"> </span><span class="nv">c</span><span class="p">]</span><span class="w"> </span><span class="o">/.</span><span class="w"> </span><span class="nv">g</span><span class="p">[</span><span class="nv">x</span><span class="o">__,</span><span class="w"> </span><span class="nv">y</span><span class="o">__</span><span class="p">]</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="p">{</span><span class="nv">x</span><span class="p">}</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="p">{</span><span class="nv">y</span><span class="p">}</span><span class="w">
+</span><span class="c">(* 注意：这里 x 匹配 a，y 匹配 b,c *)</span><span class="w">
+</span></code></pre></div></div>
+
+<p>更典型的用法是提取列表中的元素：</p>
+
+<div class="language-mathematica highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="p">{</span><span class="m">1</span><span class="o">,</span><span class="w"> </span><span class="m">2</span><span class="o">,</span><span class="w"> </span><span class="m">3</span><span class="o">,</span><span class="w"> </span><span class="m">4</span><span class="o">,</span><span class="w"> </span><span class="m">5</span><span class="p">}</span><span class="w"> </span><span class="o">/.</span><span class="w"> </span><span class="p">{</span><span class="nv">a</span><span class="o">_,</span><span class="w"> </span><span class="nv">b</span><span class="o">__,</span><span class="w"> </span><span class="nv">c</span><span class="o">_</span><span class="p">}</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="p">{</span><span class="nv">a</span><span class="o">,</span><span class="w"> </span><span class="nv">c</span><span class="p">}</span><span class="w">
+</span><span class="c">(* 输出: {1, 5} *)</span><span class="w">
+</span></code></pre></div></div>
+
+<h3 id="条件模式-与-">条件模式：<code class="language-plaintext highlighter-rouge">/;</code> 与 <code class="language-plaintext highlighter-rouge">?</code></h3>
+
+<p><code class="language-plaintext highlighter-rouge">/; condition</code> 附加在模式后，表示仅当 <code class="language-plaintext highlighter-rouge">condition</code> 为真时才算匹配：</p>
+
+<div class="language-mathematica highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="p">{</span><span class="m">1</span><span class="o">,</span><span class="w"> </span><span class="o">-</span><span class="m">2</span><span class="o">,</span><span class="w"> </span><span class="m">3</span><span class="o">,</span><span class="w"> </span><span class="o">-</span><span class="m">4</span><span class="p">}</span><span class="w"> </span><span class="o">/.</span><span class="w"> </span><span class="nv">x</span><span class="o">_</span><span class="nb">Integer</span><span class="w"> </span><span class="o">/;</span><span class="w"> </span><span class="nv">x</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="m">0</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="o">-</span><span class="nv">x</span><span class="w">
+</span><span class="c">(* 输出: {1, 2, 3, 4} *)</span><span class="w">
+</span></code></pre></div></div>
+
+<p><code class="language-plaintext highlighter-rouge">?test</code> 表示该位置必须满足一元谓词 <code class="language-plaintext highlighter-rouge">test</code>：</p>
+
+<div class="language-mathematica highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="p">{</span><span class="m">1</span><span class="o">,</span><span class="w"> </span><span class="m">2.5</span><span class="o">,</span><span class="w"> </span><span class="m">3</span><span class="o">,</span><span class="w"> </span><span class="m">4.1</span><span class="p">}</span><span class="w"> </span><span class="o">/.</span><span class="w"> </span><span class="nv">x</span><span class="o">_?</span><span class="nb">IntegerQ</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="nv">x</span><span class="o">^</span><span class="m">2</span><span class="w">
+</span><span class="c">(* 输出: {1, 2.5, 9, 4.1} *)</span><span class="w">
+</span></code></pre></div></div>
+
+<h3 id="默认值_-与-x_">默认值：<code class="language-plaintext highlighter-rouge">_.</code> 与 <code class="language-plaintext highlighter-rouge">x_.</code></h3>
+
+<p><code class="language-plaintext highlighter-rouge">x_.</code> 表示若该位置缺省，则使用默认值。常用于可选参数：</p>
+
+<div class="language-mathematica highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nv">h</span><span class="p">[</span><span class="nv">x</span><span class="o">_,</span><span class="w"> </span><span class="nv">y</span><span class="o">_.</span><span class="p">]</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="nv">x</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nv">y</span><span class="w"> </span><span class="o">/.</span><span class="w"> </span><span class="p">{</span><span class="nv">h</span><span class="p">[</span><span class="nv">a</span><span class="p">]</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="o">?,</span><span class="w"> </span><span class="nv">h</span><span class="p">[</span><span class="nv">a</span><span class="o">,</span><span class="w"> </span><span class="nv">b</span><span class="p">]</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="o">?</span><span class="p">}</span><span class="w">
+</span><span class="c">(* h[a] 中 y 使用默认值，h[a,b] 中 y 为 b *)</span><span class="w">
+</span></code></pre></div></div>
+
+<hr />
+
+<h2 id="与命令式函数式的对比">与命令式、函数式的对比</h2>
+
+<table>
+  <thead>
+    <tr>
+      <th>范式</th>
+      <th>核心思想</th>
+      <th>典型操作</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>命令式</td>
+      <td>修改变量、顺序执行</td>
+      <td>赋值、循环、条件</td>
+    </tr>
+    <tr>
+      <td>函数式</td>
+      <td>不可变数据、函数组合</td>
+      <td>map、filter、fold</td>
+    </tr>
+    <tr>
+      <td>符号式</td>
+      <td>表达式重写、模式匹配</td>
+      <td>规则替换、模式</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>WL 并非纯粹的符号式语言，它融合了函数式（匿名函数 <code class="language-plaintext highlighter-rouge">#</code>、<code class="language-plaintext highlighter-rouge">&amp;</code>）和过程式（<code class="language-plaintext highlighter-rouge">Module</code>、<code class="language-plaintext highlighter-rouge">Do</code>）元素。但符号式是其灵魂：许多内置函数（如 <code class="language-plaintext highlighter-rouge">Simplify</code>、<code class="language-plaintext highlighter-rouge">Integrate</code>、<code class="language-plaintext highlighter-rouge">DSolve</code>）内部都是基于规则和模式实现的。当我们用 <code class="language-plaintext highlighter-rouge">/.</code> 和 <code class="language-plaintext highlighter-rouge">//.</code> 手写化简逻辑时，其实是在「教」系统如何重写表达式，这与 Lisp 的宏、Prolog 的合一有异曲同工之妙。</p>
+
+<hr />
+
+<h2 id="实践示例">实践示例</h2>
+
+<h3 id="示例-1代数式化简">示例 1：代数式化简</h3>
+
+<p>手动实现简单的同类项合并：</p>
+
+<div class="language-mathematica highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nv">expr</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="m">2</span><span class="w"> </span><span class="nv">a</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="m">3</span><span class="w"> </span><span class="nv">b</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="m">4</span><span class="w"> </span><span class="nv">a</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nv">b</span><span class="o">;</span><span class="w">
+</span><span class="nv">expr</span><span class="w"> </span><span class="o">//.</span><span class="w"> </span><span class="p">{</span><span class="w">
+  </span><span class="nv">c1</span><span class="o">_.*</span><span class="nv">x</span><span class="o">_</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nv">c2</span><span class="o">_.*</span><span class="nv">x</span><span class="o">_</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="p">(</span><span class="nv">c1</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nv">c2</span><span class="p">)</span><span class="w"> </span><span class="nv">x</span><span class="o">,</span><span class="w">
+  </span><span class="nv">c1</span><span class="o">_.*</span><span class="nv">x</span><span class="o">_</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nv">c2</span><span class="o">_.*</span><span class="nv">x</span><span class="o">_</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="p">(</span><span class="nv">c1</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nv">c2</span><span class="p">)</span><span class="w"> </span><span class="nv">x</span><span class="w">
+</span><span class="p">}</span><span class="w">
+</span><span class="c">(* 输出: 6 a + 2 b *)</span><span class="w">
+</span></code></pre></div></div>
+
+<p>这里 <code class="language-plaintext highlighter-rouge">c1_.</code> 和 <code class="language-plaintext highlighter-rouge">c2_.</code> 允许系数为 1 时省略，<code class="language-plaintext highlighter-rouge">x_</code> 匹配变量，规则反复应用直到无法合并。</p>
+
+<h3 id="示例-2树结构的替换">示例 2：树结构的替换</h3>
+
+<p>对嵌套列表表示的树做替换，将所有叶子（原子）乘以 2：</p>
+
+<div class="language-mathematica highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nv">doubleLeaves</span><span class="p">[</span><span class="nv">expr</span><span class="o">_</span><span class="p">]</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nv">expr</span><span class="w"> </span><span class="o">/.</span><span class="w"> </span><span class="nv">x</span><span class="o">_?</span><span class="nb">AtomQ</span><span class="w"> </span><span class="o">:&gt;</span><span class="w"> </span><span class="m">2</span><span class="w"> </span><span class="nv">x</span><span class="w">
+
+</span><span class="nv">doubleLeaves</span><span class="p">[{{</span><span class="m">1</span><span class="o">,</span><span class="w"> </span><span class="m">2</span><span class="p">}</span><span class="o">,</span><span class="w"> </span><span class="p">{</span><span class="m">3</span><span class="o">,</span><span class="w"> </span><span class="p">{</span><span class="m">4</span><span class="o">,</span><span class="w"> </span><span class="m">5</span><span class="p">}}}]</span><span class="w">
+</span><span class="c">(* 输出: {{2, 4}, {6, {8, 10}}} *)</span><span class="w">
+</span></code></pre></div></div>
+
+<p><code class="language-plaintext highlighter-rouge">AtomQ</code> 判断是否为原子（数字、符号等），<code class="language-plaintext highlighter-rouge">ReplaceAll</code> 会遍历整个树并替换每个原子。<code class="language-plaintext highlighter-rouge">:&gt;</code> 延迟右侧求值，避免 <code class="language-plaintext highlighter-rouge">2 x</code> 中的 <code class="language-plaintext highlighter-rouge">x</code> 被过早求值。</p>
+
+<h3 id="示例-3用规则定义求导语义">示例 3：用规则定义求导语义</h3>
+
+<p>WL 内置的 <code class="language-plaintext highlighter-rouge">D</code> 已实现完整求导，但我们可以用规则来「教」系统如何对待自定义函数，体会「用规则定义语义」：</p>
+
+<div class="language-mathematica highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nb">D</span><span class="p">[</span><span class="nv">f</span><span class="p">[</span><span class="nv">x</span><span class="o">_</span><span class="p">]</span><span class="o">^</span><span class="m">2</span><span class="o">,</span><span class="w"> </span><span class="nv">x</span><span class="p">]</span><span class="w"> </span><span class="o">/.</span><span class="w"> </span><span class="nv">f</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="nb">Sin</span><span class="w">
+</span><span class="c">(* 输出: 2 Cos[x] Sin[x]，D 自动应用链式法则 *)</span><span class="w">
+
+</span><span class="c">(* 自定义函数的求导规则 *)</span><span class="w">
+</span><span class="nv">diffRules</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w">
+  </span><span class="nb">D</span><span class="p">[</span><span class="nv">myFunc</span><span class="p">[</span><span class="nv">x</span><span class="o">_</span><span class="p">]</span><span class="o">,</span><span class="w"> </span><span class="nv">x</span><span class="o">_</span><span class="p">]</span><span class="w"> </span><span class="o">:&gt;</span><span class="w"> </span><span class="nv">myFuncPrime</span><span class="p">[</span><span class="nv">x</span><span class="p">]</span><span class="w"> </span><span class="nb">D</span><span class="p">[</span><span class="nv">x</span><span class="o">,</span><span class="w"> </span><span class="nv">x</span><span class="p">]</span><span class="o">,</span><span class="w">
+  </span><span class="nb">D</span><span class="p">[</span><span class="nv">x</span><span class="o">_^</span><span class="nv">n</span><span class="o">_.,</span><span class="w"> </span><span class="nv">x</span><span class="o">_</span><span class="p">]</span><span class="w"> </span><span class="o">:&gt;</span><span class="w"> </span><span class="nv">n</span><span class="w"> </span><span class="nv">x</span><span class="o">^</span><span class="p">(</span><span class="nv">n</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="m">1</span><span class="p">)</span><span class="w"> </span><span class="nb">D</span><span class="p">[</span><span class="nv">x</span><span class="o">,</span><span class="w"> </span><span class="nv">x</span><span class="p">]</span><span class="w">
+</span><span class="p">}</span><span class="o">;</span><span class="w">
+</span><span class="nb">D</span><span class="p">[</span><span class="nv">myFunc</span><span class="p">[</span><span class="nv">y</span><span class="p">]</span><span class="o">^</span><span class="m">2</span><span class="o">,</span><span class="w"> </span><span class="nv">y</span><span class="p">]</span><span class="w"> </span><span class="o">//.</span><span class="w"> </span><span class="nv">diffRules</span><span class="w">
+</span><span class="c">(* 展示如何用规则扩展 D 的行为 *)</span><span class="w">
+</span></code></pre></div></div>
+
+<p>实际中更多是用 <code class="language-plaintext highlighter-rouge">Derivative</code> 或 <code class="language-plaintext highlighter-rouge">UpValues</code> 来扩展，这里仅演示规则驱动的思路。</p>
+
+<h3 id="示例-4模式驱动的数据转换">示例 4：模式驱动的数据转换</h3>
+
+<p>将形如 <code class="language-plaintext highlighter-rouge">{name -&gt; value, ...}</code> 的规则列表转换为关联：</p>
+
+<div class="language-mathematica highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nv">rulesToAssoc</span><span class="p">[</span><span class="nv">rules</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="p">{(</span><span class="o">_</span><span class="nb">Rule</span><span class="p">)</span><span class="o">..</span><span class="p">}]</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nb">Association</span><span class="p">[</span><span class="nv">rules</span><span class="p">]</span><span class="w">
+</span><span class="nv">rulesToAssoc</span><span class="p">[{</span><span class="s">"a"</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="m">1</span><span class="o">,</span><span class="w"> </span><span class="s">"b"</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="m">2</span><span class="o">,</span><span class="w"> </span><span class="s">"c"</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="m">3</span><span class="p">}]</span><span class="w">
+</span><span class="c">(* 输出: &lt;|"a" -&gt; 1, "b" -&gt; 2, "c" -&gt; 3|&gt; *)</span><span class="w">
+</span></code></pre></div></div>
+
+<p>模式 <code class="language-plaintext highlighter-rouge">{(_Rule)..}</code> 确保参数是规则组成的列表。用规则和模式约束数据结构，是符号式思维在数据处理中的体现。</p>
+
+<hr />
+
+<h2 id="结语">结语</h2>
+
+<p>Wolfram Language 的符号式编程，根植于「万物皆表达式」和「计算即重写」两大思想。掌握 <code class="language-plaintext highlighter-rouge">FullForm</code>、<code class="language-plaintext highlighter-rouge">ReplaceAll</code>、<code class="language-plaintext highlighter-rouge">ReplaceRepeated</code> 以及模式 <code class="language-plaintext highlighter-rouge">_</code>、<code class="language-plaintext highlighter-rouge">__</code>、<code class="language-plaintext highlighter-rouge">/;</code>、<code class="language-plaintext highlighter-rouge">?</code> 等，就能在 WL 中自如地操纵表达式、定义自己的代数规则，甚至实现小型的符号计算引擎。</p>
+
+<p>建议读者在实战中多尝试：对一段复杂表达式用 <code class="language-plaintext highlighter-rouge">TreeForm</code> 查看结构，用 <code class="language-plaintext highlighter-rouge">ReplaceAll</code> 做局部替换，用 <code class="language-plaintext highlighter-rouge">ReplaceRepeated</code> 实现迭代化简。随着熟练度提升，符号式编程会从「新奇」变为「自然」，成为解决数学、物理、数据处理问题时的得力工具。</p>
+
+
+  </div>
+  <nav class="post-nav">
+    
+    <a href="/Wolfram2026/welcome">← Welcome</a>
+    
+    
+  </nav>
+</article>
+
+  </main>
+  <footer class="footer">
+    <p>&copy; 2026 HyperGroups · Powered by <a href="https://jekyllrb.com">Jekyll</a></p>
+  </footer>
+</body>
+</html>

@@ -4,9 +4,8 @@ jekyll/.sass-cache/
 jekyll/.jekyll-cache/
 jekyll/.jekyll-metadata
 
-# 最终站点（build 输出到 docs/，需提交以配合 Pages 的 /docs 部署）
-/docs/*
-!/docs/.gitkeep
+# 最终站点：jekyll build 输出到 docs/，需提交以配合 Pages 的 /docs 部署
+# 构建后运行: git add docs && git commit && git push
 
 # Ruby
 jekyll/Gemfile.lock
