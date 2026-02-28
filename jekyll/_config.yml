@@ -1,5 +1,5 @@
 # Wolfram2026 - Jekyll 配置
-# 开发项目位于 jekyll/，构建输出到 site/
+# 开发项目位于 jekyll/，构建输出到 docs/
 
 name: Wolfram2026
 description: Wolfram / Mathematica 札记与文章
@@ -8,8 +8,8 @@ baseurl: "/Wolfram2026"
 
 github: HyperGroups
 
-# 输出到根目录的 site/
-destination: ../site
+# 输出到根目录的 docs/（GitHub Pages 可选 /docs 部署）
+destination: ../docs
 
 permalink: /:title
 
